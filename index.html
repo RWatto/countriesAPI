@@ -1,0 +1,57 @@
+<!DOCTYPE html> 
+<html lang="en">
+<head>
+
+
+	<!-- Page setup, font, and the rest of hte files that make it all work -->
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="description" content="Explore countries, their flags, and useful facts from around the world.">
+	<title>Where in the world?</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@300;600;800&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="style.css">
+	<script src="script.js" defer></script>
+</head>
+<body>
+	<!-- This is the top bar -->
+	<header class="site-header">
+		<div class="header-content">
+			<a class="site-title" href="./">Where in the world?</a>
+			<button class="theme-button" id="theme-button" type="button" aria-pressed="false">
+				<span aria-hidden="true">☾</span> Dark mode
+			</button>
+		</div>
+	</header>
+
+	<main class="page-content">
+		<!-- The homepage starts with a country search box -->
+		<section class="home-view" id="home-view" aria-label="Browse countries">
+			<div class="filters">
+				<!-- Type a country name in this box to narrow the list -->
+				<label class="search-box">
+					<span class="search-icon" aria-hidden="true"></span>
+					<span class="visually-hidden">Search for a country</span>
+					<input id="search-input" type="search" placeholder="Search for a country..." autocomplete="off">
+				</label>
+			</div>
+
+			<!-- This message updates when the search changes -->
+			<p class="status-message" id="status-message" role="status" aria-live="polite"></p>
+			<!-- JavaScript puts the country cards in this grid -->
+			<div class="country-grid" id="country-grid"></div>
+		</section>
+
+		<!-- This view shows the extra info after you pick a country -->
+		<section class="detail-view" id="detail-view" aria-label="Country details" hidden>
+			<!-- This button takes you back to the country list -->
+			<button class="back-button" id="back-button" type="button">
+				<span aria-hidden="true">←</span> Back
+			</button>
+			<!-- JavaScript puts the country name and flag here -->
+			<div class="country-detail" id="country-detail"></div>
+		</section>
+	</main>
+</body>
+</html>
