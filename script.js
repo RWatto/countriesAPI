@@ -1,7 +1,62 @@
-// Ask the API for the country details this page uses.
-const API_URL = "https://api.restcountries.com/countries/v5?response_fields=names.common,names.native,codes.alpha_3,capitals,flag.url_svg,flag.url_png,region,subregion,population,borders,currencies,languages,tlds&limit=100";
-// The API checks this key when we ask it for country data.
-const API_KEY = "rc_live_155a5ffc53d74b70bb3622668cc59e05";
+// FlagsAPI gives us flag pictures. The country names are in this small list.
+const countries = [
+	{ name: "Afghanistan", code: "AF" },
+	{ name: "Albania", code: "AL" },
+	{ name: "Algeria", code: "DZ" },
+	{ name: "Argentina", code: "AR" },
+	{ name: "Australia", code: "AU" },
+	{ name: "Austria", code: "AT" },
+	{ name: "Bangladesh", code: "BD" },
+	{ name: "Belgium", code: "BE" },
+	{ name: "Brazil", code: "BR" },
+	{ name: "Canada", code: "CA" },
+	{ name: "Chile", code: "CL" },
+	{ name: "China", code: "CN" },
+	{ name: "Colombia", code: "CO" },
+	{ name: "Denmark", code: "DK" },
+	{ name: "Egypt", code: "EG" },
+	{ name: "Finland", code: "FI" },
+	{ name: "France", code: "FR" },
+	{ name: "Germany", code: "DE" },
+	{ name: "Ghana", code: "GH" },
+	{ name: "Greece", code: "GR" },
+	{ name: "Iceland", code: "IS" },
+	{ name: "India", code: "IN" },
+	{ name: "Indonesia", code: "ID" },
+	{ name: "Ireland", code: "IE" },
+	{ name: "Israel", code: "IL" },
+	{ name: "Italy", code: "IT" },
+	{ name: "Jamaica", code: "JM" },
+	{ name: "Japan", code: "JP" },
+	{ name: "Kenya", code: "KE" },
+	{ name: "Malaysia", code: "MY" },
+	{ name: "Mexico", code: "MX" },
+	{ name: "Morocco", code: "MA" },
+	{ name: "Nepal", code: "NP" },
+	{ name: "Netherlands", code: "NL" },
+	{ name: "New Zealand", code: "NZ" },
+	{ name: "Nigeria", code: "NG" },
+	{ name: "Norway", code: "NO" },
+	{ name: "Pakistan", code: "PK" },
+	{ name: "Peru", code: "PE" },
+	{ name: "Philippines", code: "PH" },
+	{ name: "Poland", code: "PL" },
+	{ name: "Portugal", code: "PT" },
+	{ name: "Saudi Arabia", code: "SA" },
+	{ name: "Singapore", code: "SG" },
+	{ name: "South Africa", code: "ZA" },
+	{ name: "South Korea", code: "KR" },
+	{ name: "Spain", code: "ES" },
+	{ name: "Sweden", code: "SE" },
+	{ name: "Switzerland", code: "CH" },
+	{ name: "Thailand", code: "TH" },
+	{ name: "Turkey", code: "TR" },
+	{ name: "Ukraine", code: "UA" },
+	{ name: "United Arab Emirates", code: "AE" },
+	{ name: "United Kingdom", code: "GB" },
+	{ name: "United States", code: "US" },
+	{ name: "Vietnam", code: "VN" }
+];
 
 // Grab the page pieces that JavaScript needs to update.
 const homeView = document.querySelector("#home-view");
@@ -9,48 +64,100 @@ const detailView = document.querySelector("#detail-view");
 const countryGrid = document.querySelector("#country-grid");
 const countryDetail = document.querySelector("#country-detail");
 const searchInput = document.querySelector("#search-input");
-const regionSelect = document.querySelector("#region-select");
 const statusMessage = document.querySelector("#status-message");
 const backButton = document.querySelector("#back-button");
+const themeButton = document.querySelector("#theme-button");
 
-// I'll put all the country data in this list after it loads.
-let countries = [];
-
-// Get all the countries, then show either the list or one country's page.
-async function loadCountries() {
-	try {
-		let offset = 0;
-		let hasMore = true;
-
-		// The API sends a page at a time, so keep asking while there are more.
-		while (hasMore) {
-			const response = await fetch(`${API_URL}&offset=${offset}`, {
-				headers: { Authorization: `Bearer ${API_KEY}` },
-			});
-			if (!response.ok) throw new Error("The country list could not be loaded.");
-			const result = await response.json();
-			const page = result.data.objects;
-			// Add this batch to our full list, then move to the next batch.
-			countries.push(...page);
-			offset += page.length;
-			hasMore = result.data.meta.more;
-		}
-
-		// Once the data is ready, decide which view the URL asks for.
-		showCurrentPage();
-	} catch (error) {
-		// If something went wrong, give a useful message instead of a blank page.
-		statusMessage.textContent = "Country data could not load. Check the API key and allow this page's origin in its settings (for local testing: http://localhost:8000).";
-	}
+// Make a FlagsAPI link from the country's two-letter code.
+function getFlagUrl(countryCode) {
+	return `https://flagsapi.com/${countryCode}/flat/64.png`;
 }
 
-// The country name in the URL tells us whether to show the list or details.
+// Make a little box with the flag and a message in case it can't load.
+function makeFlag(country, extraClass) {
+	const flagBox = document.createElement("span");
+	flagBox.className = `flag-box ${extraClass}`;
+
+	const flagImage = document.createElement("img");
+	flagImage.src = getFlagUrl(country.code);
+	flagImage.alt = `Flag of ${country.name}`;
+	flagImage.width = 64;
+	flagImage.height = 43;
+	flagImage.loading = "lazy";
+
+	const errorMessage = document.createElement("span");
+	errorMessage.className = "flag-error";
+	errorMessage.textContent = "Flag unavailable";
+	errorMessage.hidden = true;
+
+	// If the image server has a problem, show a simple message instead.
+	flagImage.addEventListener("error", function () {
+		flagImage.hidden = true;
+		errorMessage.hidden = false;
+	});
+
+	flagBox.append(flagImage, errorMessage);
+	return flagBox;
+}
+
+// Show the countries that match what was typed in the search box.
+function showCountries() {
+	const searchText = searchInput.value.trim().toLowerCase();
+	const matchingCountries = countries.filter(function (country) {
+		return country.name.toLowerCase().includes(searchText);
+	});
+
+	// Clear the old cards so we can draw the updated list.
+	countryGrid.replaceChildren();
+	statusMessage.textContent = matchingCountries.length
+		? `${matchingCountries.length} countries found.`
+		: "No countries match your search.";
+
+	matchingCountries.forEach(function (country) {
+		// Each card is a link to a simple detail view.
+		const card = document.createElement("a");
+		card.className = "country-card";
+		card.href = `?country=${country.code}`;
+		card.setAttribute("aria-label", `See the flag for ${country.name}`);
+
+		const name = document.createElement("h2");
+		name.textContent = country.name;
+
+		card.append(makeFlag(country, "card-flag"), name);
+		countryGrid.append(card);
+	});
+}
+
+// Show just the chosen country's name and flag on its own view.
+function showCountryDetail(countryCode) {
+	const country = countries.find(function (item) {
+		return item.code === countryCode.toUpperCase();
+	});
+
+	countryDetail.replaceChildren();
+
+	if (!country) {
+		const message = document.createElement("p");
+		message.className = "detail-message";
+		message.textContent = "Sorry, that country is not on this list.";
+		countryDetail.append(message);
+		return;
+	}
+
+	const name = document.createElement("h1");
+	name.textContent = country.name;
+
+	countryDetail.append(makeFlag(country, "detail-flag"), name);
+}
+
+// Use the address to decide if we should show one country or the list.
 function showCurrentPage() {
-	const countryName = new URLSearchParams(window.location.search).get("country");
-	if (countryName) {
+	const countryCode = new URLSearchParams(window.location.search).get("country");
+
+	if (countryCode) {
 		homeView.hidden = true;
 		detailView.hidden = false;
-		showCountryDetail(countryName);
+		showCountryDetail(countryCode);
 	} else {
 		detailView.hidden = true;
 		homeView.hidden = false;
@@ -58,114 +165,21 @@ function showCurrentPage() {
 	}
 }
 
-// Filter the list, then make a card for every country that matches.
-function showCountries() {
-	// Search ignores upper/lowercase, and the region is optional.
-	const searchText = searchInput.value.trim().toLowerCase();
-	const selectedRegion = regionSelect.value;
-	const visibleCountries = countries.filter((country) => {
-		const matchesName = country.names.common.toLowerCase().includes(searchText);
-		const matchesRegion = !selectedRegion || country.region === selectedRegion;
-		return matchesName && matchesRegion;
-	});
-
-
-
-	countryGrid.replaceChildren();
-	statusMessage.textContent = visibleCountries.length ? "" : "No countries match your search.";
-
-	visibleCountries.forEach((country) => {
-
-
-		// Each card is also a link to that country's detail view.
-		const card = document.createElement("a");
-		card.className = "country-card";
-		card.href = `?country=${encodeURIComponent(country.names.common)}`;
-		card.setAttribute("aria-label", `View details for ${country.names.common}`);
-
-		// Show the flag and a few facts on the card.
-		const flag = document.createElement("img");
-		flag.src = country.flag.url_svg || country.flag.url_png;
-		flag.alt = `Flag of ${country.names.common}`;
-		flag.loading = "lazy";
-
-		const copy = document.createElement("div");
-		copy.className = "country-card-copy";
-		copy.innerHTML = `
-			<h2>${escapeHTML(country.names.common)}</h2>
-			<p><strong>Population:</strong> ${country.population.toLocaleString()}</p>
-			<p><strong>Region:</strong> ${escapeHTML(country.region || "Unknown")}</p>
-			<p><strong>Capital:</strong> ${escapeHTML((country.capitals || [{ name: "Unknown" }])[0].name)}</p>
-		`;
-
-		card.append(flag, copy);
-		countryGrid.append(card);
-	});
-}
-
-// Find one country and fill the detail page with its info.
-function showCountryDetail(countryName) {
-	const country = countries.find((item) => item.names.common.toLowerCase() === countryName.toLowerCase());
-	if (!country) {
-		countryDetail.innerHTML = '<p class="detail-message">Sorry, we could not find that country.</p>';
-		return;
-	}
-
-	// Some countries have more than one language, currency, or name.
-	const nativeName = country.names.native ? Object.values(country.names.native)[0].common : country.names.common;
-	const currencies = country.currencies ? country.currencies.map((currency) => currency.name).join(", ") : "Unknown";
-	const languages = country.languages ? country.languages.map((language) => language.name).join(", ") : "Unknown";
-	const borders = country.borders || [];
-	const capital = (country.capitals || [{ name: "Unknown" }])[0].name;
-
-	// Put the flag, country facts, and border links into the page.
-	countryDetail.innerHTML = `
-		<img class="detail-flag" src="${escapeHTML(country.flag.url_svg || country.flag.url_png)}" alt="Flag of ${escapeHTML(country.names.common)}">
-		<div class="detail-copy">
-			<h1>${escapeHTML(country.names.common)}</h1>
-			<div class="detail-facts">
-				<p class="fact-primary"><strong>Native Name:</strong> ${escapeHTML(nativeName)}</p>
-				<p class="fact-primary"><strong>Population:</strong> ${country.population.toLocaleString()}</p>
-				<p class="fact-primary"><strong>Region:</strong> ${escapeHTML(country.region || "Unknown")}</p>
-				<p class="fact-primary"><strong>Sub Region:</strong> ${escapeHTML(country.subregion || "Unknown")}</p>
-				<p class="fact-primary"><strong>Capital:</strong> ${escapeHTML(capital)}</p>
-				<p class="fact-secondary"><strong>Top Level Domain:</strong> ${escapeHTML((country.tlds || ["Unknown"]).join(", "))}</p>
-				<p class="fact-secondary"><strong>Currencies:</strong> ${escapeHTML(currencies)}</p>
-				<p class="fact-secondary"><strong>Languages:</strong> ${escapeHTML(languages)}</p>
-			</div>
-			<div class="border-list">
-				<strong>Border Countries:</strong>
-				${borders.length ? borders.map((code) => {
-					  // Border codes point us to the neighbor's name in the full list.
-					  const neighbor = countries.find((item) => item.codes.alpha_3 === code);
-					  return neighbor ? `<a href="?country=${encodeURIComponent(neighbor.names.common)}">${escapeHTML(neighbor.names.common)}</a>` : "";
-				}).join("") : "<span>None</span>"}
-			</div>
-		</div>
-	`;
-}
-
-// Turn special characters into plain text so country names display safely.
-function escapeHTML(value) {
-	return String(value).replace(/[&<>"']/g, (character) => ({
-		"&": "&amp;",
-		"<": "&lt;",
-		">": "&gt;",
-		'"': "&quot;",
-		"'": "&#39;",
-	})[character]);
-}
-
-// Update the cards whenever someone types or picks a new region.
+// Update the list whenever someone types in the search box.
 searchInput.addEventListener("input", showCountries);
-regionSelect.addEventListener("change", showCountries);
 
-// Go back to the last page, or to the homepage if there isn't one.
-backButton.addEventListener("click", () => {
-	if (window.history.length > 1) window.history.back();
-	else window.location.href = "./";
+// Go straight back to the country list.
+backButton.addEventListener("click", function () {
+	window.location.href = window.location.pathname;
 });
 
-// Keep the view in sync when the browser back/forward buttons are used.
-window.addEventListener("popstate", showCurrentPage);
-loadCountries();
+// Switch between the light and dark colors.
+themeButton.addEventListener("click", function () {
+	const darkModeIsOn = document.body.dataset.theme === "dark";
+	document.body.dataset.theme = darkModeIsOn ? "light" : "dark";
+	themeButton.setAttribute("aria-pressed", String(!darkModeIsOn));
+	themeButton.textContent = darkModeIsOn ? "☾ Dark mode" : "☀ Light mode";
+});
+
+// Draw the right view when the page first opens.
+showCurrentPage();
